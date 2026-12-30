@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Điểm danh Rootkids</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; background: #f1f5f9; margin: 0; padding: 16px; color: #0f172a; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .card { width: 100%; max-width: 460px; background: #fff; border-radius: 20px; box-shadow: 0 10px 28px rgba(15,23,42,.08); border: 1px solid #e2e8f0; }
+    .head { background: linear-gradient(135deg, #0f766e, #0d9488); color: #fff; padding: 20px 24px; border-radius: 20px 20px 0 0; }
+    .head h2 { margin: 0; font-size: 19px; font-weight: 700; }
+    .head p { margin: 4px 0 0; font-size: 12px; opacity: .9; }
+    form { padding: 22px 24px 24px; }
+    .field { position: relative; margin-bottom: 16px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    @media (max-width: 460px) { .row2 { grid-template-columns: 1fr; } }
+    label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; color: #334155; }
+    input { width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 14px; background: #fff; color: #0f172a; }
+    input:focus { outline: none; border-color: #0d9488; box-shadow: 0 0 0 3px rgba(13,148,136,.15); }
+    .stepper { display: flex; align-items: center; gap: 10px; }
+    .stepper button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 20px; font-weight: 700; color: #334155; cursor: pointer; }
+    .stepper button:active { background: #e2e8f0; }
+    .stepper input { text-align: center; font-size: 17px; font-weight: 700; }
+    .suggest-box { display: none; position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 10px 24px rgba(15,23,42,.12); max-height: 190px; overflow-y: auto; z-index: 30; }
+    .suggest-item { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid #f1f5f9; gap: 8px; }
+    .suggest-item:last-child { border-bottom: none; }
+    .suggest-main { flex: 1; cursor: pointer; font-size: 13px; min-width: 0; }
+    .suggest-main strong { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .suggest-main small { display: block; color: #64748b; font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .del-btn { background: #fee2e2; color: #b91c1c; border: none; border-radius: 8px; padding: 5px 9px; font-size: 11px; font-weight: 600; cursor: pointer; }
+    .del-btn:hover { background: #fecaca; }
+    .warn { display: none; margin-bottom: 14px; padding: 11px 13px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a; color: #92400e; font-size: 12px; line-height: 1.45; }
+    .submit-btn { width: 100%; padding: 13px; background: #0d9488; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 600; cursor: pointer; }
+    .submit-btn:hover { background: #0f766e; }
+    .submit-btn:disabled { opacity: .6; cursor: not-allowed; }
+    .msg { display: none; margin-top: 14px; padding: 12px; border-radius: 12px; font-size: 13px; font-weight: 500; line-height: 1.45; }
+    .msg.ok { display: block; background: #ecfdf5; border: 1px solid #a7f3d0; color: #065f46; }
+    .msg.err { display: block; background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; }
+    .msg.info { display: block; background: #f8fafc; border: 1px solid #e2e8f0; color: #475569; }
+    .tabs { display: flex; gap: 6px; padding: 14px 24px 0; }
+    .tab { flex: 1; padding: 9px; border: 1px solid #cbd5e1; background: #f8fafc; border-radius: 10px; font-size: 13px; font-weight: 600; color: #334155; cursor: pointer; }
+    .tab.on { background: #0d9488; border-color: #0d9488; color: #fff; }
+    .pane { display: none; } .pane.on { display: block; }
+    .hint { font-size: 11px; color: #64748b; margin-top: 4px; }
+    .sum { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 10px; }
+    .sum div { background: #f0fdfa; border: 1px solid #99f6e4; border-radius: 12px; padding: 10px; text-align: center; }
+    .sum b { display: block; font-size: 16px; color: #0f766e; } .sum span { font-size: 11px; color: #475569; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 7px 6px; border-bottom: 1px solid #f1f5f9; text-align: left; } th { color: #475569; font-size: 11px; }
+    td.r, th.r { text-align: right; }
+    select { width: 100%; padding: 11px 12px; border: 1px solid #cbd5e1; border-radius: 12px; font-size: 14px; background: #fff; }
+  </style>
+
+</head>
+<body>
+  <div class="card">
+    <div class="head">
+      <h2>Bảng Chấm Công Giáo Viên</h2>
+      <p>Rootkids • Dữ liệu tự động chuyển về Google Sheet</p>
+    </div>
+
+    <div class="tabs">
+      <button type="button" class="tab on" data-pane="pNhap">Chấm công</button>
+      <button type="button" class="tab" data-pane="pXem">Công tháng của tôi</button>
+    </div>
+
+    <form id="f" autocomplete="off">
+      <div class="field">
+        <label for="gmail">Gmail giáo viên</label>
+        <input id="gmail" type="email" required placeholder="Nhập Gmail của bạn..." />
+      </div>
+
+      <div class="field" id="pinField" style="display:none">
+        <label for="pin">Mã PIN</label>
+        <input id="pin" type="password" inputmode="numeric" maxlength="12" placeholder="Mã PIN do quản lý cấp" />
+      </div>
+
+      <div id="pNhap" class="pane on">
+        <div class="field">
+          <label for="teacherName">Tên giáo viên</label>
+          <input id="teacherName" type="text" required maxlength="80" placeholder="Vd: Cô Ngọc, Thầy Nam..." />
+          <div class="hint" id="nameHint"></div>
+        </div>
+
+        <div class="row2">
+          <div class="field">
+            <label for="date">Ngày / Tháng / Năm</label>
+            <input id="date" type="date" required />
+          </div>
+          <div class="field">
+            <label for="className">Lớp học</label>
+            <input id="className" list="classList" type="text" required maxlength="40" placeholder="Vd: 4B, 4C..." />
+            <datalist id="classList"></datalist>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="students">Sĩ số học sinh</label>
+          <div class="stepper">
+            <button type="button" id="decBtn">−</button>
+            <input id="students" type="number" min="0" max="200" step="1" value="20" required />
+            <button type="button" id="incBtn">+</button>
+          </div>
+        </div>
+
+        <div id="dupWarn" class="warn"></div>
+        <button id="btn" class="submit-btn" type="submit">Gửi chấm công về Google Sheet</button>
+      </div>
+
+      <div id="pXem" class="pane">
+        <div class="row2">
+          <div class="field">
+            <label for="xThang">Tháng</label>
+            <select id="xThang"></select>
+          </div>
+          <div class="field">
+            <label for="xNam">Năm</label>
+            <select id="xNam"></select>
+          </div>
+        </div>
+        <button id="xBtn" class="submit-btn" type="button">Xem công tháng</button>
+        <div id="xKq"></div>
+      </div>
+
+      <div id="msg" class="msg"></div>
+    </form>
+  </div>
+
+  <script>
+    const API_URL = 'https://script.google.com/macros/s/AKfycbxKFJFhLVHdvBJjWCF7zvempmt5Eh0X00I40c_qiaUI6OMExhGYEQoHCI8X1Qz4un2aIQ/exec';
+    function goiMayChu(fn, args) {
+      return fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn: fn, args: args }) })
+        .then(r => { if (!r.ok) throw new Error('Mất kết nối máy chủ (' + r.status + ')'); return r.json(); })
+        .then(j => { if (!j.ok) throw new Error(j.error || 'Lỗi không xác định'); return j.data; });
+    }
+    function taoRunner(ok, loi) {
+      return new Proxy({}, { get: (_, k) =>
+        k === 'withSuccessHandler' ? h => taoRunner(h, loi) :
+        k === 'withFailureHandler' ? h => taoRunner(ok, h) :
+        (...a) => goiMayChu(k, a).then(d => ok && ok(d), e => loi ? loi(e) : console.error(e)) });
+    }
+    window.google = { script: { run: taoRunner(null, e => { const m = document.getElementById('msg'); if (m) { m.className = 'msg err'; m.textContent = 'Không kết nối được: ' + e.message + '. Vui lòng kiểm tra mạng và tải lại trang.'; } }) } };
+  </script>
+  <script>
+    const $ = id => document.getElementById(id);
+    const LOCAL_KEY = 'rootkids_last_teacher';
+    const SAVE_BTN = 'Gửi chấm công về Google Sheet';
+    let dupTimer = null, nameTimer = null, batBuocPin = false;
+    const fmt = n => Number(n || 0).toLocaleString('vi-VN');
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    $('date').value = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+    for (let m = 1; m <= 12; m++) $('xThang').add(new Option('Tháng ' + m, m, false, m === now.getMonth() + 1));
+    for (let y = now.getFullYear() - 1; y <= now.getFullYear() + 1; y++) $('xNam').add(new Option(y, y, false, y === now.getFullYear()));
+
+    document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+      document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === t.dataset.pane));
+      $('msg').className = 'msg';
+      $('teacherName').required = t.dataset.pane === 'pNhap';
+      $('className').required = t.dataset.pane === 'pNhap';
+    }));
+
+    function showMsg(cls, html) { $('msg').className = 'msg ' + cls; $('msg').innerHTML = html; }
+
+    function checkDupDebounced() {
+      clearTimeout(dupTimer);
+      $('dupWarn').style.display = 'none';
+      $('btn').textContent = SAVE_BTN;
+      const g = $('gmail').value.trim().toLowerCase();
+      const d = $('date').value;
+      const c = $('className').value.trim();
+      if (!g || !d || !c) return;
+      dupTimer = setTimeout(() => {
+        google.script.run.withSuccessHandler(res => {
+          if (res && res.exists) {
+            $('dupWarn').style.display = 'block';
+            $('dupWarn').innerHTML = '<strong>Buổi này đã được nhập trước đó</strong> (sĩ số cũ: <strong>' + esc(res.oldStudents) + '</strong>). Bấm gửi sẽ cập nhật sĩ số mới nhất và vẫn giữ bản cũ trong Sổ Nhật Ký.';
+            $('btn').textContent = 'Cập nhật lại sĩ số về Google Sheet';
+          }
+        }).kiemTraTrungBuoi(g, d, c);
+      }, 350);
+    }
+
+    function lookupName() {
+      clearTimeout(nameTimer);
+      const g = $('gmail').value.trim().toLowerCase();
+      $('nameHint').textContent = '';
+      if (!g.includes('@')) return;
+      nameTimer = setTimeout(() => {
+        google.script.run.withSuccessHandler(res => {
+          if (res && res.found) {
+            if (res.name) $('teacherName').value = res.name;
+            $('teacherName').readOnly = !!res.name;
+            $('nameHint').textContent = res.name ? 'Tên lấy theo danh sách giáo viên. Cần sửa tên, vui lòng báo quản lý.' : '';
+            $('pinField').style.display = res.canPin ? 'block' : 'none';
+          } else {
+            $('teacherName').readOnly = false;
+            $('nameHint').textContent = 'Gmail mới: vui lòng nhập tên của bạn.';
+            $('pinField').style.display = batBuocPin ? 'block' : 'none';
+          }
+        }).traTenGiaoVien(g);
+      }, 400);
+    }
+
+    $('gmail').addEventListener('input', () => { lookupName(); checkDupDebounced(); });
+    $('date').addEventListener('change', checkDupDebounced);
+    $('className').addEventListener('input', checkDupDebounced);
+    $('decBtn').addEventListener('click', () => { $('students').value = Math.max(0, Number($('students').value || 0) - 1); });
+    $('incBtn').addEventListener('click', () => { $('students').value = Math.min(200, Number($('students').value || 0) + 1); });
+
+    try {
+      const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+      if (saved && saved.gmail) { $('gmail').value = saved.gmail; if (saved.name) $('teacherName').value = saved.name; }
+    } catch (e) {}
+
+    google.script.run.withSuccessHandler(info => {
+      batBuocPin = !!info.batBuocPin;
+      if (batBuocPin) $('pinField').style.display = 'block';
+      const dl = $('classList');
+      dl.innerHTML = '';
+      (info.classes || []).forEach(c => { const o = document.createElement('option'); o.value = c; dl.appendChild(o); });
+      if ($('gmail').value) lookupName();
+    }).getInitialData();
+
+    $('f').addEventListener('submit', e => {
+      e.preventDefault();
+      if (!$('pNhap').classList.contains('on')) return;
+      $('btn').disabled = true;
+      showMsg('info', 'Đang gửi dữ liệu về bảng ROOTKIDS_CONG...');
+      const payload = {
+        gmail: $('gmail').value.trim().toLowerCase(),
+        pin: $('pin').value.trim(),
+        teacherName: $('teacherName').value.trim(),
+        date: $('date').value,
+        className: $('className').value.trim(),
+        students: Number($('students').value)
+      };
+      google.script.run
+        .withSuccessHandler(res => {
+          $('btn').disabled = false;
+          try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ gmail: payload.gmail, name: res.teacherName })); } catch (e) {}
+          const ngay = res.dateStr.split('-').reverse().join('/');
+          showMsg('ok', res.action === 'Cập nhật'
+            ? '<strong>Đã cập nhật thành công!</strong> ' + esc(res.teacherName) + ' • Lớp ' + esc(res.className) + ' (' + ngay + '): sĩ số <strong>' + esc(res.oldStudents) + ' → ' + res.students + '</strong> (bản cũ vẫn giữ trong Sổ Nhật Ký).'
+            : '<strong>Đã ghi nhận chấm công!</strong> ' + esc(res.teacherName) + ' • Lớp ' + esc(res.className) + ' (' + ngay + '): sĩ số <strong>' + res.students + '</strong> • ' + fmt(res.thanhTien) + ' đ.');
+          checkDupDebounced();
+        })
+        .withFailureHandler(err => { $('btn').disabled = false; showMsg('err', 'Không thể lưu: ' + esc(err.message)); })
+        .luuChamCong(payload);
+    });
+
+    $('xBtn').addEventListener('click', () => {
+      const g = $('gmail').value.trim().toLowerCase();
+      if (!g) { showMsg('err', 'Vui lòng nhập Gmail.'); return; }
+      $('xBtn').disabled = true;
+      $('xKq').innerHTML = '';
+      showMsg('info', 'Đang tải công tháng...');
+      google.script.run
+        .withSuccessHandler(r => {
+          $('xBtn').disabled = false;
+          $('msg').className = 'msg';
+          let h = '<div class="sum"><div><b>' + r.soBuoi + '</b><span>Buổi dạy</span></div><div><b>' + fmt(r.tongHs) + '</b><span>Tổng sĩ số</span></div><div><b>' + fmt(r.tongTien) + '</b><span>Lương (đ)</span></div></div>';
+          if (r.rows.length) {
+            h += '<table><tr><th>Ngày</th><th>Lớp</th><th class="r">Sĩ số</th><th class="r">Thành tiền</th></tr>';
+            r.rows.forEach(x => { h += '<tr><td>' + esc(x.ngay) + '</td><td>' + esc(x.lop) + '</td><td class="r">' + x.hs + '</td><td class="r">' + fmt(x.tien) + '</td></tr>'; });
+            h += '</table>';
+          } else h += '<div class="hint">Chưa có buổi dạy nào trong tháng này.</div>';
+          $('xKq').innerHTML = h;
+        })
+        .withFailureHandler(err => { $('xBtn').disabled = false; showMsg('err', esc(err.message)); })
+        .xemCongThang(g, $('pin').value.trim(), $('xNam').value, $('xThang').value);
+    });
+  </script>
+</body>
+</html>
