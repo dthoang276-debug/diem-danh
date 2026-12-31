@@ -249,7 +249,7 @@
           const ngay = res.dateStr.split('-').reverse().join('/');
           showMsg('ok', res.action === 'Cập nhật'
             ? '<strong>Đã cập nhật thành công!</strong> ' + esc(res.teacherName) + ' • Lớp ' + esc(res.className) + ' (' + ngay + '): sĩ số <strong>' + esc(res.oldStudents) + ' → ' + res.students + '</strong> (bản cũ vẫn giữ trong Sổ Nhật Ký).'
-            : '<strong>Đã ghi nhận chấm công!</strong> ' + esc(res.teacherName) + ' • Lớp ' + esc(res.className) + ' (' + ngay + '): sĩ số <strong>' + res.students + '</strong> • ' + fmt(res.thanhTien) + ' đ.');
+            : '<strong>Đã ghi nhận chấm công!</strong> ' + esc(res.teacherName) + ' • Lớp ' + esc(res.className) + ' (' + ngay + '): sĩ số <strong>' + res.students + '</strong> • vắng <strong>' + (res.absent || 0) + '</strong> • ' + fmt(res.thanhTien) + ' đ.');
           checkDupDebounced();
         })
         .withFailureHandler(err => { $('btn').disabled = false; showMsg('err', 'Không thể lưu: ' + esc(err.message)); })
