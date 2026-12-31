@@ -306,7 +306,19 @@
 
     // Mở trang: tự điền giáo viên dùng gần nhất trên máy này
     const ganNhat = docGanDay()[0];
-    if (ganNhat) datChon(ganNhat);
+    if (ganNhat) {
+      datChon(ganNhat);
+      // Cập nhật Gmail đầy đủ cho tên đã nhớ trên máy (bản trước lưu Gmail che bớt)
+      google.script.run.withSuccessHandler(res => {
+        const m = (res || []).find(x => x.id === ganNhat.id);
+        if (!m) return;
+        nhoGanDay(m);
+        if (chon && chon.id === m.id) { chon = m; $('gmailInfo').textContent = 'Gmail: ' + (m.gmailMasked || ''); }
+      }).withFailureHandler(() => {}).goiYGiaoVien(ganNhat.name);
+      docGanDay().forEach(x => { if (x.id !== ganNhat.id && String(x.gmailMasked || '').indexOf('***') >= 0) {
+        google.script.run.withSuccessHandler(res => { const m = (res || []).find(y => y.id === x.id); if (m) { const a = docGanDay().map(y => y.id === m.id ? Object.assign({}, y, { gmailMasked: m.gmailMasked }) : y); try { localStorage.setItem(RECENT_KEY, JSON.stringify(a)); } catch (e) {} } }).withFailureHandler(() => {}).goiYGiaoVien(x.name);
+      } });
+    }
 
     google.script.run.withSuccessHandler(info => {
       batBuocPin = !!info.batBuocPin;
