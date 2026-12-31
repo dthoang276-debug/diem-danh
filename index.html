@@ -152,6 +152,9 @@
   <script>
     const $ = id => document.getElementById(id);
     const RECENT_KEY = 'rootkids_gv_ganday';
+    const GV_CACHE_KEY = 'rootkids_gv_cache';
+    let dsGV = null;
+    try { const c = JSON.parse(localStorage.getItem(GV_CACHE_KEY) || 'null'); if (Array.isArray(c)) dsGV = c.filter(x => x && x.id && x.name); } catch (e) {}
     const SAVE_BTN = 'Gửi chấm công về Google Sheet';
     let dupTimer = null, nameTimer = null, goiYTimer = null, goiYSeq = 0, batBuocPin = false;
     let chon = null, cheDoMoi = false;
@@ -231,11 +234,15 @@
       capNhatPin();
     }
     function chonGoiY(it) { datChon(it); anGoiY(); checkDupDebounced(); }
-    function veGoiY(items) {
+    function veGoiY(items, dangTai) {
       const box = $('sgName');
       const seen = {}, list = [];
       items.forEach(x => { if (x && x.id && !seen[x.id]) { seen[x.id] = 1; list.push(x); } });
-      if (!list.length) { anGoiY(); return; }
+      if (!list.length) {
+        if (dangTai) { box.innerHTML = '<div class="suggest-item"><div class="suggest-main"><small>Đang tải danh sách…</small></div></div>'; box.style.display = 'block'; }
+        else anGoiY();
+        return;
+      }
       box.innerHTML = '';
       list.slice(0, 8).forEach(it => {
         const row = document.createElement('div'); row.className = 'suggest-item';
@@ -247,18 +254,11 @@
       box.style.display = 'block';
     }
     function goiY() {
-      clearTimeout(goiYTimer);
       const q = boDau($('teacherName').value);
       const ganDay = docGanDay().filter(x => khopTen(x.name, q)).map(x => Object.assign({}, x, { recent: true }));
-      veGoiY(ganDay);
-      if (!q) return;
-      const seq = ++goiYSeq;
-      goiYTimer = setTimeout(() => {
-        google.script.run.withSuccessHandler(res => {
-          if (seq !== goiYSeq || document.activeElement !== $('teacherName')) return;
-          veGoiY(ganDay.concat(res || []));
-        }).withFailureHandler(() => {}).goiYGiaoVien(q);
-      }, 250);
+      if (!q) { veGoiY(ganDay); return; }
+      if (!dsGV) { veGoiY(ganDay, true); return; }
+      veGoiY(ganDay.concat(dsGV.filter(x => khopTen(x.name, q))));
     }
     $('teacherName').addEventListener('input', () => {
       if (chon && $('teacherName').value !== chon.name) { chon = null; $('gmailInfo').textContent = ''; capNhatPin(); }
@@ -308,20 +308,20 @@
     const ganNhat = docGanDay()[0];
     if (ganNhat) {
       datChon(ganNhat);
-      // Cập nhật Gmail đầy đủ cho tên đã nhớ trên máy (bản trước lưu Gmail che bớt)
-      google.script.run.withSuccessHandler(res => {
-        const m = (res || []).find(x => x.id === ganNhat.id);
-        if (!m) return;
-        nhoGanDay(m);
-        if (chon && chon.id === m.id) { chon = m; $('gmailInfo').textContent = 'Gmail: ' + (m.gmailMasked || ''); }
-      }).withFailureHandler(() => {}).goiYGiaoVien(ganNhat.name);
-      docGanDay().forEach(x => { if (x.id !== ganNhat.id && String(x.gmailMasked || '').indexOf('***') >= 0) {
-        google.script.run.withSuccessHandler(res => { const m = (res || []).find(y => y.id === x.id); if (m) { const a = docGanDay().map(y => y.id === m.id ? Object.assign({}, y, { gmailMasked: m.gmailMasked }) : y); try { localStorage.setItem(RECENT_KEY, JSON.stringify(a)); } catch (e) {} } }).withFailureHandler(() => {}).goiYGiaoVien(x.name);
-      } });
     }
 
     google.script.run.withSuccessHandler(info => {
       batBuocPin = !!info.batBuocPin;
+      if (Array.isArray(info.teachers)) {
+        dsGV = info.teachers;
+        try { localStorage.setItem(GV_CACHE_KEY, JSON.stringify(dsGV)); } catch (e) {}
+        // Cập nhật tên/Gmail của các tên đã nhớ trên máy theo danh sách mới
+        const theoId = {}; dsGV.forEach(x => { theoId[x.id] = x; });
+        const moi = docGanDay().map(x => theoId[x.id] ? Object.assign({}, x, { name: theoId[x.id].name, gmailMasked: theoId[x.id].gmailMasked }) : x);
+        try { localStorage.setItem(RECENT_KEY, JSON.stringify(moi)); } catch (e) {}
+        if (chon && theoId[chon.id]) { chon = Object.assign({}, chon, theoId[chon.id]); $('gmailInfo').textContent = 'Gmail: ' + chon.gmailMasked; }
+        if (document.activeElement === $('teacherName')) goiY();
+      }
       capNhatPin();
       const dl = $('classList');
       dl.innerHTML = '';
