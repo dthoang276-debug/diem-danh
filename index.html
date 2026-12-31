@@ -187,7 +187,7 @@
     }
 
     function capNhatPin() {
-      $('pinField').style.display = (batBuocPin || (chon && chon.canPin)) ? 'block' : 'none';
+      $('pinField').style.display = 'none'; // Không dùng PIN
     }
 
     function checkDupDebounced() {
@@ -287,10 +287,10 @@
           if (res && res.found) {
             if (res.name) $('teacherName').value = res.name;
             $('nameHint').textContent = 'Gmail đã có trong danh sách giáo viên.';
-            $('pinField').style.display = (res.canPin || batBuocPin) ? 'block' : 'none';
+            $('pinField').style.display = 'none';
           } else {
             $('nameHint').textContent = 'Gmail mới: vui lòng nhập tên của bạn.';
-            $('pinField').style.display = batBuocPin ? 'block' : 'none';
+            $('pinField').style.display = 'none';
           }
         }).withFailureHandler(() => {}).traTenGiaoVien(g);
       }, 400);
