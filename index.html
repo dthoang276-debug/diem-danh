@@ -69,9 +69,17 @@
 
     <form id="f" autocomplete="off">
       <div class="field" style="position:relative">
+        <label for="teacherName">Tên giáo viên</label>
+        <input id="teacherName" type="text" required maxlength="80" placeholder="Gõ chữ đầu tên, vd: L → Cô Ly" autocomplete="off" />
+        <div class="suggest-box" id="sgName"></div>
+        <div class="hint" id="gmailInfo"></div>
+        <div class="hint" id="nameHint"></div>
+        <a href="#" id="newGvLink" class="hint" style="display:inline-block;color:#0f766e">Giáo viên mới? Bấm để nhập Gmail</a>
+      </div>
+
+      <div class="field" id="gmailField" style="display:none">
         <label for="gmail">Gmail giáo viên</label>
-        <input id="gmail" type="email" required placeholder="Nhập Gmail của bạn..." autocomplete="off" />
-        <div class="suggest-box" id="sgGmail"></div>
+        <input id="gmail" type="email" placeholder="Nhập Gmail của bạn..." autocomplete="off" />
       </div>
 
       <div class="field" id="pinField" style="display:none">
@@ -80,13 +88,6 @@
       </div>
 
       <div id="pNhap" class="pane on">
-        <div class="field" style="position:relative">
-          <label for="teacherName">Tên giáo viên</label>
-          <input id="teacherName" type="text" required maxlength="80" placeholder="Vd: Cô Ngọc, Thầy Nam..." autocomplete="off" />
-          <div class="suggest-box" id="sgName"></div>
-          <div class="hint" id="nameHint"></div>
-        </div>
-
         <div class="row2">
           <div class="field">
             <label for="date">Ngày / Tháng / Năm</label>
@@ -150,11 +151,17 @@
   </script>
   <script>
     const $ = id => document.getElementById(id);
-    const LOCAL_KEY = 'rootkids_last_teacher';
+    const RECENT_KEY = 'rootkids_gv_ganday';
     const SAVE_BTN = 'Gửi chấm công về Google Sheet';
-    let dupTimer = null, nameTimer = null, batBuocPin = false;
+    let dupTimer = null, nameTimer = null, goiYTimer = null, goiYSeq = 0, batBuocPin = false;
+    let chon = null, cheDoMoi = false;
     const fmt = n => Number(n || 0).toLocaleString('vi-VN');
     const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const boDau = s => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase().trim();
+    const khopTen = (name, q) => { const n = boDau(name); return !q || n.indexOf(q) === 0 || n.split(/\s+/).some(w => w.indexOf(q) === 0) || (q.length >= 2 && n.indexOf(q) >= 0); };
+
+    // Xóa dữ liệu cũ có Gmail đầy đủ trên máy (bản trước)
+    try { localStorage.removeItem('rootkids_last_teacher'); localStorage.removeItem('rootkids_recent_teachers'); } catch (e) {}
 
     const now = new Date();
     const pad = n => String(n).padStart(2, '0');
@@ -166,17 +173,28 @@
       document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
       document.querySelectorAll('.pane').forEach(p => p.classList.toggle('on', p.id === t.dataset.pane));
       $('msg').className = 'msg';
-      $('teacherName').required = t.dataset.pane === 'pNhap';
       $('className').required = t.dataset.pane === 'pNhap';
+      $('students').required = t.dataset.pane === 'pNhap';
     }));
 
     function showMsg(cls, html) { $('msg').className = 'msg ' + cls; $('msg').innerHTML = html; }
+
+    /** Mã giáo viên gửi lên máy chủ: đã chọn tên → "gv:<mã>", giáo viên mới → Gmail đã nhập */
+    function teacherKey() {
+      if (chon) return 'gv:' + chon.id;
+      if (cheDoMoi) return $('gmail').value.trim().toLowerCase();
+      return '';
+    }
+
+    function capNhatPin() {
+      $('pinField').style.display = (batBuocPin || (chon && chon.canPin)) ? 'block' : 'none';
+    }
 
     function checkDupDebounced() {
       clearTimeout(dupTimer);
       $('dupWarn').style.display = 'none';
       $('btn').textContent = SAVE_BTN;
-      const g = $('gmail').value.trim().toLowerCase();
+      const g = teacherKey();
       const d = $('date').value;
       const c = $('className').value.trim();
       if (!g || !d || !c) return;
@@ -187,10 +205,77 @@
             $('dupWarn').innerHTML = '<strong>Buổi này đã được nhập trước đó</strong> (sĩ số cũ: <strong>' + esc(res.oldStudents) + '</strong>). Bấm gửi sẽ cập nhật sĩ số mới nhất và vẫn giữ bản cũ trong Sổ Nhật Ký.';
             $('btn').textContent = 'Cập nhật lại sĩ số về Google Sheet';
           }
-        }).kiemTraTrungBuoi(g, d, c);
+        }).withFailureHandler(() => {}).kiemTraTrungBuoi(g, d, c);
       }, 350);
     }
 
+    /* ---------- Gợi ý tên giáo viên ---------- */
+    function docGanDay() {
+      try { const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(a) ? a.filter(x => x && x.id && x.name) : []; } catch (e) { return []; }
+    }
+    function nhoGanDay(it) {
+      if (!it || !it.id) return;
+      const a = docGanDay().filter(x => x.id !== it.id);
+      a.unshift({ id: it.id, name: it.name, gmailMasked: it.gmailMasked || '', canPin: !!it.canPin });
+      try { localStorage.setItem(RECENT_KEY, JSON.stringify(a.slice(0, 8))); } catch (e) {}
+    }
+    function anGoiY() { $('sgName').style.display = 'none'; $('sgName').innerHTML = ''; }
+    function datChon(it) {
+      chon = it;
+      cheDoMoi = false;
+      $('gmailField').style.display = 'none';
+      $('gmail').value = '';
+      $('teacherName').value = it.name;
+      $('gmailInfo').textContent = 'Gmail: ' + (it.gmailMasked || '');
+      $('nameHint').textContent = '';
+      capNhatPin();
+    }
+    function chonGoiY(it) { datChon(it); anGoiY(); checkDupDebounced(); }
+    function veGoiY(items) {
+      const box = $('sgName');
+      const seen = {}, list = [];
+      items.forEach(x => { if (x && x.id && !seen[x.id]) { seen[x.id] = 1; list.push(x); } });
+      if (!list.length) { anGoiY(); return; }
+      box.innerHTML = '';
+      list.slice(0, 8).forEach(it => {
+        const row = document.createElement('div'); row.className = 'suggest-item';
+        const main = document.createElement('div'); main.className = 'suggest-main';
+        main.innerHTML = '<strong>' + esc(it.name) + '</strong><small>' + esc(it.gmailMasked || '') + (it.recent ? ' • đã dùng trên máy này' : '') + '</small>';
+        main.addEventListener('mousedown', e => { e.preventDefault(); chonGoiY(it); });
+        row.appendChild(main); box.appendChild(row);
+      });
+      box.style.display = 'block';
+    }
+    function goiY() {
+      clearTimeout(goiYTimer);
+      const q = boDau($('teacherName').value);
+      const ganDay = docGanDay().filter(x => khopTen(x.name, q)).map(x => Object.assign({}, x, { recent: true }));
+      veGoiY(ganDay);
+      if (!q) return;
+      const seq = ++goiYSeq;
+      goiYTimer = setTimeout(() => {
+        google.script.run.withSuccessHandler(res => {
+          if (seq !== goiYSeq || document.activeElement !== $('teacherName')) return;
+          veGoiY(ganDay.concat(res || []));
+        }).withFailureHandler(() => {}).goiYGiaoVien(q);
+      }, 250);
+    }
+    $('teacherName').addEventListener('input', () => {
+      if (chon && $('teacherName').value !== chon.name) { chon = null; $('gmailInfo').textContent = ''; capNhatPin(); }
+      goiY(); checkDupDebounced();
+    });
+    $('teacherName').addEventListener('focus', goiY);
+    $('teacherName').addEventListener('blur', () => setTimeout(anGoiY, 150));
+
+    /* ---------- Giáo viên mới: nhập Gmail ---------- */
+    $('newGvLink').addEventListener('click', e => {
+      e.preventDefault();
+      chon = null; cheDoMoi = true;
+      $('gmailInfo').textContent = '';
+      $('gmailField').style.display = 'block';
+      capNhatPin();
+      $('gmail').focus();
+    });
     function lookupName() {
       clearTimeout(nameTimer);
       const g = $('gmail').value.trim().toLowerCase();
@@ -198,103 +283,43 @@
       if (!g.includes('@')) return;
       nameTimer = setTimeout(() => {
         google.script.run.withSuccessHandler(res => {
+          if (!cheDoMoi) return;
           if (res && res.found) {
             if (res.name) $('teacherName').value = res.name;
-            $('teacherName').readOnly = !!res.name;
-            $('nameHint').textContent = res.name ? 'Tên lấy theo danh sách giáo viên. Cần sửa tên, vui lòng báo quản lý.' : '';
-            $('pinField').style.display = res.canPin ? 'block' : 'none';
+            $('nameHint').textContent = 'Gmail đã có trong danh sách giáo viên.';
+            $('pinField').style.display = (res.canPin || batBuocPin) ? 'block' : 'none';
           } else {
-            $('teacherName').readOnly = false;
             $('nameHint').textContent = 'Gmail mới: vui lòng nhập tên của bạn.';
             $('pinField').style.display = batBuocPin ? 'block' : 'none';
           }
-        }).traTenGiaoVien(g);
+        }).withFailureHandler(() => {}).traTenGiaoVien(g);
       }, 400);
     }
-
     $('gmail').addEventListener('input', () => { lookupName(); checkDupDebounced(); });
-
-    /* ---------- Gợi ý Gmail / tên giáo viên ---------- */
-    const RECENT_KEY = 'rootkids_recent_teachers';
-    function docGanDay() {
-      try { const a = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; }
-    }
-    function nhoGanDay(gmail, name) {
-      if (!gmail) return;
-      const a = docGanDay().filter(x => x.gmail !== gmail);
-      a.unshift({ gmail: gmail, name: name || '' });
-      try { localStorage.setItem(RECENT_KEY, JSON.stringify(a.slice(0, 8))); } catch (e) {}
-    }
-    try { const old = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null'); if (old && old.gmail && !docGanDay().length) nhoGanDay(old.gmail, old.name); } catch (e) {}
-
-    let goiYTimer = null, goiYSeq = 0;
-    function chonGoiY(it) {
-      $('gmail').value = it.gmail;
-      if (it.name) $('teacherName').value = it.name;
-      anGoiY();
-      lookupName(); checkDupDebounced();
-    }
-    function anGoiY() { ['sgGmail', 'sgName'].forEach(id => { $(id).style.display = 'none'; $(id).innerHTML = ''; }); }
-    function veGoiY(boxId, items) {
-      const box = $(boxId);
-      const seen = {}, list = [];
-      items.forEach(x => { if (x && x.gmail && !seen[x.gmail]) { seen[x.gmail] = 1; list.push(x); } });
-      if (!list.length) { box.style.display = 'none'; box.innerHTML = ''; return; }
-      box.innerHTML = '';
-      list.slice(0, 8).forEach(it => {
-        const row = document.createElement('div'); row.className = 'suggest-item';
-        const main = document.createElement('div'); main.className = 'suggest-main';
-        main.innerHTML = '<strong>' + esc(it.name || it.gmail) + '</strong><small>' + esc(it.gmail) + (it.recent ? ' • đã dùng trên máy này' : '') + '</small>';
-        main.addEventListener('mousedown', e => { e.preventDefault(); chonGoiY(it); });
-        row.appendChild(main); box.appendChild(row);
-      });
-      box.style.display = 'block';
-    }
-    function goiY(inputId, boxId) {
-      clearTimeout(goiYTimer);
-      if (inputId === 'teacherName' && $('teacherName').readOnly) { anGoiY(); return; }
-      const q = $(inputId).value.trim().toLowerCase();
-      const ganDay = docGanDay().filter(x => !q || x.gmail.includes(q) || String(x.name || '').toLowerCase().includes(q)).map(x => ({ gmail: x.gmail, name: x.name, recent: true }));
-      veGoiY(boxId, ganDay);
-      if (q.length < 2) return;
-      const seq = ++goiYSeq;
-      goiYTimer = setTimeout(() => {
-        google.script.run.withSuccessHandler(res => {
-          if (seq !== goiYSeq || document.activeElement !== $(inputId)) return;
-          veGoiY(boxId, ganDay.concat((res || []).slice(0, 5)));
-        }).withFailureHandler(() => {}).goiYGiaoVien(q);
-      }, 300);
-    }
-    $('gmail').addEventListener('input', () => goiY('gmail', 'sgGmail'));
-    $('gmail').addEventListener('focus', () => goiY('gmail', 'sgGmail'));
-    $('teacherName').addEventListener('input', () => goiY('teacherName', 'sgName'));
-    $('teacherName').addEventListener('focus', () => goiY('teacherName', 'sgName'));
-    $('gmail').addEventListener('blur', () => setTimeout(anGoiY, 150));
-    $('teacherName').addEventListener('blur', () => setTimeout(anGoiY, 150));
     $('date').addEventListener('change', checkDupDebounced);
     $('className').addEventListener('input', checkDupDebounced);
 
-    try {
-      const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
-      if (saved && saved.gmail) { $('gmail').value = saved.gmail; if (saved.name) $('teacherName').value = saved.name; }
-    } catch (e) {}
+    // Mở trang: tự điền giáo viên dùng gần nhất trên máy này
+    const ganNhat = docGanDay()[0];
+    if (ganNhat) datChon(ganNhat);
 
     google.script.run.withSuccessHandler(info => {
       batBuocPin = !!info.batBuocPin;
-      if (batBuocPin) $('pinField').style.display = 'block';
+      capNhatPin();
       const dl = $('classList');
       dl.innerHTML = '';
       (info.classes || []).forEach(c => { const o = document.createElement('option'); o.value = c; dl.appendChild(o); });
-      if ($('gmail').value) lookupName();
     }).getInitialData();
 
     $('f').addEventListener('submit', e => {
       e.preventDefault();
       if (!$('pNhap').classList.contains('on')) return;
+      const key = teacherKey();
+      if (!key) { showMsg('err', 'Vui lòng gõ và <strong>chọn tên giáo viên</strong> trong danh sách gợi ý.'); $('teacherName').focus(); return; }
       $('btn').disabled = true;
       showMsg('info', 'Đang gửi dữ liệu về bảng ROOTKIDS_CONG...');
       const payload = {
-        gmail: $('gmail').value.trim().toLowerCase(),
+        gmail: key,
         pin: $('pin').value.trim(),
         teacherName: $('teacherName').value.trim(),
         date: $('date').value,
@@ -305,8 +330,9 @@
       google.script.run
         .withSuccessHandler(res => {
           $('btn').disabled = false;
-          try { localStorage.setItem(LOCAL_KEY, JSON.stringify({ gmail: payload.gmail, name: res.teacherName })); } catch (e) {}
-          nhoGanDay(payload.gmail, res.teacherName);
+          const it = { id: res.id, name: res.teacherName, gmailMasked: res.gmailMasked, canPin: !!(chon && chon.canPin) };
+          nhoGanDay(it);
+          datChon(it);
           const ngay = res.dateStr.split('-').reverse().join('/');
           showMsg('ok', res.action === 'Cập nhật'
             ? '<strong>Đã cập nhật thành công!</strong> ' + esc(res.teacherName) + ' • Lớp ' + esc(res.className) + ' (' + ngay + '): sĩ số <strong>' + esc(res.oldStudents) + ' → ' + res.students + '</strong> (bản cũ vẫn giữ trong Sổ Nhật Ký).'
@@ -318,8 +344,8 @@
     });
 
     $('xBtn').addEventListener('click', () => {
-      const g = $('gmail').value.trim().toLowerCase();
-      if (!g) { showMsg('err', 'Vui lòng nhập Gmail.'); return; }
+      const g = teacherKey();
+      if (!g) { showMsg('err', 'Vui lòng gõ và chọn tên giáo viên.'); return; }
       $('xBtn').disabled = true;
       $('xKq').innerHTML = '';
       showMsg('info', 'Đang tải công tháng...');
