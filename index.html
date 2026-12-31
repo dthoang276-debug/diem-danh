@@ -196,7 +196,7 @@
       $('btn').textContent = SAVE_BTN;
       const g = teacherKey();
       const d = $('date').value;
-      const c = $('className').value.trim();
+      const c = $('className').value.trim().toUpperCase();
       if (!g || !d || !c) return;
       dupTimer = setTimeout(() => {
         google.script.run.withSuccessHandler(res => {
@@ -297,6 +297,11 @@
     }
     $('gmail').addEventListener('input', () => { lookupName(); checkDupDebounced(); });
     $('date').addEventListener('change', checkDupDebounced);
+    $('className').addEventListener('input', function () {
+      const el = this, up = el.value.toUpperCase();
+      if (up !== el.value) { const a = el.selectionStart, b = el.selectionEnd; el.value = up; try { el.setSelectionRange(a, b); } catch (e) {} }
+    });
+    $('className').addEventListener('blur', function () { const t = this.value.trim(); if (t !== this.value) this.value = t; });
     $('className').addEventListener('input', checkDupDebounced);
 
     // Mở trang: tự điền giáo viên dùng gần nhất trên máy này
@@ -323,7 +328,7 @@
         pin: $('pin').value.trim(),
         teacherName: $('teacherName').value.trim(),
         date: $('date').value,
-        className: $('className').value.trim(),
+        className: $('className').value.trim().toUpperCase(),
         students: Number($('students').value),
         absent: $('absent').value === '' ? 0 : Number($('absent').value)
       };
