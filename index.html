@@ -22,6 +22,8 @@
     .stepper button { width: 44px; height: 44px; border-radius: 12px; border: 1px solid #cbd5e1; background: #f8fafc; font-size: 20px; font-weight: 700; color: #334155; cursor: pointer; }
     .stepper button:active { background: #e2e8f0; }
     .stepper input { text-align: center; font-size: 17px; font-weight: 700; }
+    .row-siso { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    #students, #absent { text-align: center; font-size: 17px; font-weight: 700; }
     .suggest-box { display: none; position: absolute; left: 0; right: 0; top: 100%; margin-top: 4px; background: #fff; border: 1px solid #cbd5e1; border-radius: 12px; box-shadow: 0 10px 24px rgba(15,23,42,.12); max-height: 190px; overflow-y: auto; z-index: 30; }
     .suggest-item { display: flex; align-items: center; justify-content: space-between; padding: 9px 12px; border-bottom: 1px solid #f1f5f9; gap: 8px; }
     .suggest-item:last-child { border-bottom: none; }
@@ -95,12 +97,14 @@
           </div>
         </div>
 
-        <div class="field">
-          <label for="students">Sĩ số học sinh</label>
-          <div class="stepper">
-            <button type="button" id="decBtn">−</button>
-            <input id="students" type="number" min="0" max="200" step="1" value="20" required />
-            <button type="button" id="incBtn">+</button>
+        <div class="row-siso">
+          <div class="field">
+            <label for="students">Sĩ số (có mặt)</label>
+            <input id="students" type="number" inputmode="numeric" min="0" max="200" step="1" placeholder="Nhập số" required />
+          </div>
+          <div class="field">
+            <label for="absent">Vắng</label>
+            <input id="absent" type="number" inputmode="numeric" min="0" max="200" step="1" placeholder="0" />
           </div>
         </div>
 
@@ -209,8 +213,6 @@
     $('gmail').addEventListener('input', () => { lookupName(); checkDupDebounced(); });
     $('date').addEventListener('change', checkDupDebounced);
     $('className').addEventListener('input', checkDupDebounced);
-    $('decBtn').addEventListener('click', () => { $('students').value = Math.max(0, Number($('students').value || 0) - 1); });
-    $('incBtn').addEventListener('click', () => { $('students').value = Math.min(200, Number($('students').value || 0) + 1); });
 
     try {
       const saved = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
@@ -237,7 +239,8 @@
         teacherName: $('teacherName').value.trim(),
         date: $('date').value,
         className: $('className').value.trim(),
-        students: Number($('students').value)
+        students: Number($('students').value),
+        absent: $('absent').value === '' ? 0 : Number($('absent').value)
       };
       google.script.run
         .withSuccessHandler(res => {
